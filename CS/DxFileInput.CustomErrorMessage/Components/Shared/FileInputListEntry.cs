@@ -12,7 +12,6 @@ public class FileInputListEntry {
 
     public int BytesRead { get; set; }
     public string? ErrorMessage { get; set; }
-    public byte[]? Data { get; set; }
 
     public UploadState State() => (
         SelectedFile is null ? UploadState.NotStarted :

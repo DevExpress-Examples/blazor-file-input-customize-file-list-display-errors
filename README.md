@@ -14,6 +14,16 @@ This example customizes the [DevExpress Blazor File Input](https://docs.devexpre
 
 ![Custom file list](file-input-list.png)
 
+> [!WARNING]
+> This example demonstrates UI customization only. It is not production-ready and does not implement all the security measures a file upload requires. Before you use this code in your application, review it and secure it for your own requirements. In particular:
+>
+> * **Validate on the server.** The browser checks `MaxFileSize`, `MaxFileCount`, and file types, but a user can bypass those checks. The file size the browser reports can also be faked. Repeat every check on the server.
+> * **Limit server memory.** This example reads each file into a memory buffer sized from the size the browser reports. In your application, stream file content in small chunks to storage instead of buffering whole files. Limit how many files are processed at the same time, and do not keep file content in component state.
+> * **Do not show raw exception messages.** This example displays `Exception.Message` so you can see the custom error. In your application, log exception details on the server and show users a generic message.
+> * **Validate file content.** Check file names, extensions, and content before you store or process files. Store uploaded files outside the web root and require authentication for uploads.
+>
+> For more information, see [File uploads in ASP.NET Core Blazor](https://learn.microsoft.com/en-us/aspnet/core/blazor/file-uploads) and the [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
+
 ## Configure a File Input Component
 
 See [Index.razor](./CS/DxFileInput.CustomErrorMessage/Components/Pages/Index.razor).
@@ -23,7 +33,8 @@ The main application page displays two components:
 * A **Simulate Error** button used to toggle simulation of a custom upload error.
 * A [DxFileInput](https://docs.devexpress.com/Blazor/DevExpress.Blazor.DxFileInput) component:
    * The [ShowFileList](https://docs.devexpress.com/Blazor/DevExpress.Blazor.DxFileInput.ShowFileList) property is set to `false` to hide the built-in file list.
-   * The [SelectedFileChanged](https://docs.devexpress.com/Blazor/DevExpress.Blazor.DxFileInput.SelectedFileChanged) event is handled to display a custom file list.
+   * The [SelectedFilesChanged](https://docs.devexpress.com/Blazor/DevExpress.Blazor.DxFileInput.SelectedFilesChanged) event is handled to display a custom file list.
+   * The [MaxFileSize](https://docs.devexpress.com/Blazor/DevExpress.Blazor.DxFileInput.MaxFileSize) and [MaxFileCount](https://docs.devexpress.com/Blazor/DevExpress.Blazor.DxFileInput.MaxFileCount) properties limit file size and the number of files. The component checks these limits in the browser only, so the code checks them on the server as well.
    * The [FilesUploading](https://docs.devexpress.com/Blazor/DevExpress.Blazor.DxFileInput.FilesUploading) event is handled. The handler calls the **ProcessFile** method to simulate file upload, catch custom exceptions, and display exception messages.
 
 ```Razor
@@ -39,27 +50,51 @@ The main application page displays two components:
              FilesUploading="OnFilesUploading"
              SelectButtonText="Choose files"
              CssClass="flex-column"
-             MaxFileSize="1_000_000_000">
+             MaxFileSize="@MaxFileSize"
+             MaxFileCount="@MaxFileCount">
     <CascadingValue Value="FileInput" Name="FileInput">
         <FileInputList Entries="entries" />
     </CascadingValue>
 </DxFileInput>
+
+@code {
+    const int MaxFileSize = 10_000_000;
+    const int MaxFileCount = 10;
+
+    async Task OnFilesUploading(FilesUploadingEventArgs args) {
+        // MaxFileCount is validated in the browser only, so enforce it on the server too.
+        if (args.Files.Count > MaxFileCount)
+            throw new InvalidOperationException("Too many files.");
+        // ...
+    }
+
+    async Task ProcessFile(FileInputListEntry entry) {
+        try {
+            var file = entry.SelectedFile;
+            if(file.Size > MaxFileSize) {
+                throw new Exception("Error: File is too big");
+            }
+            // ...
+        }
+        // ...
+    }
+}
 ```
 
 ## Create a Custom File List Component
 
 See [FileInputList.razor](./CS/DxFileInput.CustomErrorMessage/Components/Shared/FileInputList.razor).
 
-The **FileInputList** component replaces the built-in file list. It displays file names, upload states, state-specific buttons (Upload, Reload, Cancel, Remove all), and custom exception messages.
+The **FileInputList** component replaces the built-in file list. It displays file names, upload states, state-specific buttons (Upload, Reload, Cancel, Remove), and custom exception messages.
 
-```cs
-﻿<div class="custom-upload-container">
+```Razor
+<div class="custom-upload-container">
     <div class="custom-upload-file-list-view" aria-live="polite">
         @foreach (var entry in Entries) {
             // Your markup to display files in a file list
         }
-    ﻿</div>
-﻿</div>
+    </div>
+</div>
 
 @code {
     [Parameter]
@@ -81,7 +116,6 @@ public class FileInputListEntry {
 
     public int BytesRead { get; set; }
     public string? ErrorMessage { get; set; }
-    public byte[]? Data { get; set; }
 
     public UploadState State() => (
         SelectedFile is null ? UploadState.NotStarted :
