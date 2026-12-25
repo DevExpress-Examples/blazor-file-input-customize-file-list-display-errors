@@ -1,8 +1,7 @@
 ﻿@page "/"
-@using System.Diagnostics
 @rendermode InteractiveServer
 
-<DxButton Click="() => SimulateError = !SimulateError">
+<DxButton Click="() => SimulateError = !SimulateError" CssClass="w-100">
     Simulate Error: @SimulateError
 </DxButton>
 
@@ -13,36 +12,29 @@
              SelectedFilesChanged="OnSelectedFilesChanged"
              FilesUploading="OnFilesUploading"
              SelectButtonText="Choose files"
-             CssClass="flex-column"
-             MaxFileSize="1_000_000_000">
-    <CascadingValue Value="FileInput" Name="FileInput">
-        <FileInputList Entries="entries" />
-    </CascadingValue>
-</DxFileInput>
+             MaxFileSize="1_000_000_000" />
+
+<FileInputList Entries="Entries" FileInput="FileInput" />
 
 @code {
-    private DxFileInput FileInput;
+    DxFileInput FileInput { get; set; } = null!;
+    bool SimulateError { get; set; }
+    List<FileInputListEntry> Entries { get; set; } = new();
 
-    private bool SimulateError;
-
-    private List<FileInputListEntry> entries = new();
-
-    async Task OnFilesUploading(FilesUploadingEventArgs args) {
-        foreach (var file in args.Files) {
-            var entry = entries.First(e => e.UploadInfo.Guid == file.Guid);
+    void OnFilesUploading(FilesUploadingEventArgs args) {
+        foreach (IFileInputSelectedFile file in args.Files) {
+            FileInputListEntry entry = Entries.First(e => e.UploadInfo.Guid == file.Guid);
             entry.SelectedFile = file;
             entry.ErrorMessage = null;
             _ = ProcessFile(entry);
         }
-
-        await InvokeAsync(StateHasChanged);
     }
 
     void OnSelectedFilesChanged(IEnumerable<UploadFileInfo> files) {
-        var newList = new List<FileInputListEntry>();
+        List<FileInputListEntry> newList = new();
 
-        foreach (var file in files) {
-            var existing = entries.FirstOrDefault(e => e.UploadInfo.Guid == file.Guid);
+        foreach (UploadFileInfo file in files) {
+            FileInputListEntry? existing = Entries.FirstOrDefault(e => e.UploadInfo.Guid == file.Guid);
 
             if (existing is null) {
                 existing = new FileInputListEntry {
@@ -53,18 +45,17 @@
             newList.Add(existing);
         }
 
-        entries = newList;
-        StateHasChanged();
+        Entries = newList;
     }
 
     async Task ProcessFile(FileInputListEntry entry)
     {
-        var file = entry.SelectedFile;
+        IFileInputSelectedFile file = entry.SelectedFile!;
 
-        await using var stream = file.OpenReadStream(file.Size, file.CancellationTokenSource.Token);
+        await using Stream stream = file.OpenReadStream(file.Size, file.CancellationTokenSource.Token);
 
         try {
-            var buffer = new byte[(int)file.Size];
+            byte[] buffer = new byte[(int)file.Size];
             int totalRead = 0;
             int bytesRead;
 
@@ -90,7 +81,7 @@
         await InvokeAsync(StateHasChanged);
     }
 
-    private void ThrowIfSimulatedError() {
+    void ThrowIfSimulatedError() {
         if (SimulateError)
             throw new Exception("Error: Custom Error Message");
     }

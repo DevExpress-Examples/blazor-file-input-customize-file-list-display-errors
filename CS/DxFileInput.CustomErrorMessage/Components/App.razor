@@ -1,28 +1,19 @@
-﻿@using Microsoft.AspNetCore.Mvc.ViewFeatures
-@inject IFileVersionProvider FileVersionProvider
-
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
-    @DxResourceManager.RegisterTheme(ActiveTheme)
+    @DxResourceManager.RegisterTheme(Themes.Fluent)
     @DxResourceManager.RegisterScripts()
-    <link href=@AppendVersion("css/site.css") rel="stylesheet" />
-    <link href=@AppendVersion("DxFileInput.CustomErrorMessage.styles.css") rel="stylesheet" />
+    <link href="@Assets["css/site.css"]" rel="stylesheet" />
+    <link href="@Assets["DxFileInput.CustomErrorMessage.styles.css"]" rel="stylesheet" />
     <HeadOutlet />
 </head>
 <body>
-    <Routes />
+    <main>
+        <Routes />
+    </main>
     <script src="_framework/blazor.web.js"></script>
 </body>
 </html>
-
-@code {
-    static readonly ITheme ActiveTheme = Themes.Fluent.Clone(properties => {
-        properties.Mode = ThemeMode.Light;
-    });
-
-    private string AppendVersion(string path) => FileVersionProvider.AddFileVersionToPath("/", path);
-}

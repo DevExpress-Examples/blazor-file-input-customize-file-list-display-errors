@@ -18,16 +18,17 @@ This example customizes the [DevExpress Blazor File Input](https://docs.devexpre
 
 See [Index.razor](./CS/DxFileInput.CustomErrorMessage/Components/Pages/Index.razor).
 
-The main application page displays two components:
+The main application page displays three components:
 
 * A **Simulate Error** button used to toggle simulation of a custom upload error.
 * A [DxFileInput](https://docs.devexpress.com/Blazor/DevExpress.Blazor.DxFileInput) component:
    * The [ShowFileList](https://docs.devexpress.com/Blazor/DevExpress.Blazor.DxFileInput.ShowFileList) property is set to `false` to hide the built-in file list.
-   * The [SelectedFileChanged](https://docs.devexpress.com/Blazor/DevExpress.Blazor.DxFileInput.SelectedFileChanged) event is handled to display a custom file list.
+   * The [SelectedFilesChanged](https://docs.devexpress.com/Blazor/DevExpress.Blazor.DxFileInput.SelectedFilesChanged) event is handled to display a custom file list.
    * The [FilesUploading](https://docs.devexpress.com/Blazor/DevExpress.Blazor.DxFileInput.FilesUploading) event is handled. The handler calls the **ProcessFile** method to simulate file upload, catch custom exceptions, and display exception messages.
+* A custom **FileInputList** component that displays selected files.
 
 ```Razor
-<DxButton Click="() => SimulateError = !SimulateError">
+<DxButton Click="() => SimulateError = !SimulateError" CssClass="w-100">
     Simulate Error: @SimulateError
 </DxButton>
 
@@ -38,32 +39,30 @@ The main application page displays two components:
              SelectedFilesChanged="OnSelectedFilesChanged"
              FilesUploading="OnFilesUploading"
              SelectButtonText="Choose files"
-             CssClass="flex-column"
-             MaxFileSize="1_000_000_000">
-    <CascadingValue Value="FileInput" Name="FileInput">
-        <FileInputList Entries="entries" />
-    </CascadingValue>
-</DxFileInput>
+             MaxFileSize="1_000_000_000" />
+
+<FileInputList Entries="Entries" FileInput="FileInput" />
 ```
 
 ## Create a Custom File List Component
 
 See [FileInputList.razor](./CS/DxFileInput.CustomErrorMessage/Components/Shared/FileInputList.razor).
 
-The **FileInputList** component replaces the built-in file list. It displays file names, upload states, state-specific buttons (Upload, Reload, Cancel, Remove all), and custom exception messages.
+The **FileInputList** component replaces the built-in file list. It displays file names, upload states, state-specific buttons (Upload, Reload, Cancel, Remove), and custom exception messages.
 
 ```cs
-﻿<div class="custom-upload-container">
-    <div class="custom-upload-file-list-view" aria-live="polite">
-        @foreach (var entry in Entries) {
-            // Your markup to display files in a file list
-        }
-    ﻿</div>
-﻿</div>
+<div class="custom-upload-container" aria-live="polite">
+    @foreach (FileInputListEntry entry in Entries) {
+        // Your markup to display files in a file list
+    }
+</div>
 
 @code {
     [Parameter]
     public IEnumerable<FileInputListEntry> Entries { get; set; } = Enumerable.Empty<FileInputListEntry>();
+
+    [Parameter, EditorRequired]
+    public DxFileInput? FileInput { get; set; }
     // ...
 }
 ```
