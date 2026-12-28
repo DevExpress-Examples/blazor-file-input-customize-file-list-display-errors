@@ -1,6 +1,6 @@
 ﻿<div class="custom-upload-container" aria-live="polite">
     @foreach (FileInputListEntry entry in Entries) {
-        UploadState state = entry.State();
+        UploadState state = entry.State;
 
         <div class="custom-upload-file-view">
             <DxButton RenderStyle="ButtonRenderStyle.Secondary"
@@ -23,7 +23,7 @@
                         <DxProgressBar Value="entry.BytesRead" MaxValue="entry.Size" ShowLabel="false" Size="100%" />
                         break;
 
-                    case UploadState.Error:
+                    case UploadState.Error or UploadState.Invalid:
                         <span class="custom-upload-file-view-load-state custom-upload-file-view-invalid-load-state">@entry.ErrorMessage</span>
                         break;
 
@@ -37,12 +37,14 @@
                     <DxButton RenderStyle="ButtonRenderStyle.Secondary"
                               RenderStyleMode="ButtonRenderStyleMode.Text"
                               IconCssClass="custom-upload-icon custom-upload-icon-upload"
+                              title="@($"Upload file: {entry.Name}")"
                               Click="() => UploadFile(entry)" />
                 }
                 else if (state == UploadState.Error) {
                     <DxButton RenderStyle="ButtonRenderStyle.Secondary"
                               RenderStyleMode="ButtonRenderStyleMode.Text"
                               IconCssClass="custom-upload-icon custom-upload-icon-reload"
+                              title="@($"Reload file: {entry.Name}")"
                               Click="() => ReloadFile(entry)" />
                 }
 
@@ -50,12 +52,14 @@
                     <DxButton RenderStyle="ButtonRenderStyle.Secondary"
                               RenderStyleMode="ButtonRenderStyleMode.Text"
                               IconCssClass="custom-upload-icon custom-upload-icon-cancel"
+                              title="@($"Cancel upload: {entry.Name}")"
                               Click="() => CancelFile(entry)" />
                 }
                 else {
                     <DxButton RenderStyle="ButtonRenderStyle.Secondary"
                               RenderStyleMode="ButtonRenderStyleMode.Text"
                               IconCssClass="custom-upload-icon custom-upload-icon-cancel"
+                              title="@($"Remove file: {entry.Name}")"
                               Click="() => RemoveFile(entry)" />
                 }
             </div>
@@ -93,7 +97,6 @@
     }
 
     void ReloadFile(FileInputListEntry entry) {
-        entry.ErrorMessage = null;
         FileInput?.ReloadFile(entry.UploadInfo);
     }
 

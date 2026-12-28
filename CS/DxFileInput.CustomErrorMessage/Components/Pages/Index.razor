@@ -12,11 +12,13 @@
              SelectedFilesChanged="OnSelectedFilesChanged"
              FilesUploading="OnFilesUploading"
              SelectButtonText="Choose files"
-             MaxFileSize="1_000_000_000" />
+             MaxFileSize="MaxFileSize" />
 
 <FileInputList Entries="Entries" FileInput="FileInput" />
 
 @code {
+    const int MaxFileSize = 10_000_000;
+
     DxFileInput FileInput { get; set; } = null!;
     bool SimulateError { get; set; }
     List<FileInputListEntry> Entries { get; set; } = new();
@@ -26,6 +28,8 @@
             FileInputListEntry entry = Entries.First(e => e.UploadInfo.Guid == file.Guid);
             entry.SelectedFile = file;
             entry.ErrorMessage = null;
+            entry.BytesRead = 0;
+            entry.State = UploadState.InProgress;
             _ = ProcessFile(entry);
         }
     }
@@ -40,6 +44,9 @@
                 existing = new FileInputListEntry {
                     UploadInfo = file
                 };
+
+                if (file.Size > MaxFileSize)
+                    existing.SetInvalid("File is too large");
             }
 
             newList.Add(existing);
@@ -48,41 +55,51 @@
         Entries = newList;
     }
 
-    async Task ProcessFile(FileInputListEntry entry)
-    {
+    async Task ProcessFile(FileInputListEntry entry) {
         IFileInputSelectedFile file = entry.SelectedFile!;
-
-        await using Stream stream = file.OpenReadStream(file.Size, file.CancellationTokenSource.Token);
+        CancellationToken token = file.CancellationTokenSource.Token;
 
         try {
+            ThrowIfSimulatedError();
+
+            await using Stream stream = file.OpenReadStream(MaxFileSize, token);
+
+            // For demonstration purposes only. Do not read uploaded files into memory in production code.
+            // Copy the stream to a file on a disk or pass it to an external service instead.
             byte[] buffer = new byte[(int)file.Size];
             int totalRead = 0;
             int bytesRead;
 
-            ThrowIfSimulatedError();
-            while ((bytesRead = await stream.ReadAsync(buffer, totalRead, (int)file.Size - totalRead, file.CancellationTokenSource.Token)) > 0) {
+            while ((bytesRead = await stream.ReadAsync(buffer, totalRead, buffer.Length - totalRead, token)) > 0) {
                 totalRead += bytesRead;
                 entry.BytesRead = totalRead;
                 await InvokeAsync(StateHasChanged);
-                file.CancellationTokenSource.Token.ThrowIfCancellationRequested();
+                token.ThrowIfCancellationRequested();
                 ThrowIfSimulatedError();
             }
 
+            // Process or save the file here. The file is marked as uploaded only after this code completes.
             entry.Data = buffer;
+            entry.State = UploadState.Success;
         }
         catch (OperationCanceledException) {
-            entry.ErrorMessage = "Canceled";
+            entry.SetError("Canceled");
         }
-        catch (Exception ex) {
+        catch (UserVisibleException ex) {
+            entry.SetError(ex.Message);
+        }
+        catch (Exception) {
+            entry.SetError("Upload failed");
+        }
+
+        if (entry.State == UploadState.Error)
             FileInput.CancelFileUpload(entry.UploadInfo);
-            entry.ErrorMessage = ex.Message;
-        }
 
         await InvokeAsync(StateHasChanged);
     }
 
     void ThrowIfSimulatedError() {
         if (SimulateError)
-            throw new Exception("Error: Custom Error Message");
+            throw new UserVisibleException("Error: Custom Error Message");
     }
 }
