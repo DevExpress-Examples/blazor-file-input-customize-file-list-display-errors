@@ -10,7 +10,6 @@
 
 ::deep.custom-upload-container .custom-upload-file-view button {
     padding: 0 var(--dxds-spacing-80, 8px) 0 var(--dxds-spacing-100, 10px);
-    cursor: pointer;
 }
 
 ::deep.custom-upload-container .custom-upload-file-view-details {
@@ -32,36 +31,33 @@
 }
 
 ::deep.custom-upload-container .custom-upload-file-view-size {
-    padding-left: var(--dxds-spacing-120, 0.75em);
-    color: var(--dxds-color-content-neutral-subdued-rest, #adb5bd);
+    padding-left: var(--dxds-spacing-120, 0.75rem);
+    color: var(--dxds-color-content-neutral-subdued-rest, var(--bs-secondary-color));
     white-space: nowrap;
 }
 
 ::deep.custom-upload-container .custom-upload-file-view-load-state {
     font-size: var(--dxds-font-size-base-xs, 0.75rem);
-    color: var(--dxds-color-content-neutral-subdued-rest, #6c757d);
+    color: var(--dxds-color-content-neutral-subdued-rest, var(--bs-secondary-color));
 }
 
 ::deep.custom-upload-container .custom-upload-file-view-success-load-state {
-    color: var(--dxds-color-border-success-compound-rest, #107c10);
+    color: var(--dxds-color-border-success-compound-rest, var(--bs-success));
 }
 
 ::deep.custom-upload-container .custom-upload-file-view-invalid-load-state {
-    color: var(--dxds-color-content-danger-default-rest, #c50f1f);
+    color: var(--dxds-color-content-danger-default-rest, var(--bs-danger));
 }
 
 ::deep.custom-upload-container .custom-upload-file-view-icon-container {
     display: flex;
-    padding-left: var(--dxds-spacing-160);
+    padding-left: var(--dxds-spacing-160, 1rem);
 }
 
 ::deep.custom-upload-container .custom-upload-icon {
     width: var(--dxds-spacing-200, 1.25rem);
     height: var(--dxds-spacing-200, 1.25rem);
     background-color: currentcolor;
-    mask-position: center;
-    mask-repeat: no-repeat;
-    mask-size: contain;
 }
 
 ::deep.custom-upload-container .custom-upload-icon-file {

@@ -1,7 +1,5 @@
 ﻿<div class="custom-upload-container" aria-live="polite">
     @foreach (FileInputListEntry entry in Entries) {
-        UploadState state = entry.State;
-
         <div class="custom-upload-file-view">
             <DxButton RenderStyle="ButtonRenderStyle.Secondary"
                       RenderStyleMode="ButtonRenderStyleMode.Text"
@@ -10,17 +8,17 @@
 
             <div class="custom-upload-file-view-details">
                 <div class="custom-upload-file-view-info">
-                    <span class="custom-upload-file-view-text">@entry.Name</span>
-                    <span class="custom-upload-file-view-size">@FormatBytes(entry.Size)</span>
+                    <span class="custom-upload-file-view-text">@entry.UploadInfo.Name</span>
+                    <span class="custom-upload-file-view-size">(@FormatBytes(entry.UploadInfo.Size))</span>
                 </div>
 
-                @switch (state) {
+                @switch (entry.State) {
                     case UploadState.NotStarted:
                         <span class="custom-upload-file-view-load-state">Ready to upload</span>
                         break;
 
                     case UploadState.InProgress:
-                        <DxProgressBar Value="entry.BytesRead" MaxValue="entry.Size" ShowLabel="false" Size="100%" />
+                        <DxProgressBar Value="entry.Progress" ShowLabel="false" Size="100%" />
                         break;
 
                     case UploadState.Error or UploadState.Invalid:
@@ -33,33 +31,33 @@
                 }
             </div>
             <div class="custom-upload-file-view-icon-container">
-                @if (state == UploadState.NotStarted) {
+                @if (entry.State == UploadState.NotStarted) {
                     <DxButton RenderStyle="ButtonRenderStyle.Secondary"
                               RenderStyleMode="ButtonRenderStyleMode.Text"
                               IconCssClass="custom-upload-icon custom-upload-icon-upload"
-                              title="@($"Upload file: {entry.Name}")"
+                              title="@($"Upload file: {entry.UploadInfo.Name}")"
                               Click="() => UploadFile(entry)" />
                 }
-                else if (state == UploadState.Error) {
+                else if (entry.State == UploadState.Error) {
                     <DxButton RenderStyle="ButtonRenderStyle.Secondary"
                               RenderStyleMode="ButtonRenderStyleMode.Text"
                               IconCssClass="custom-upload-icon custom-upload-icon-reload"
-                              title="@($"Reload file: {entry.Name}")"
+                              title="@($"Reload file: {entry.UploadInfo.Name}")"
                               Click="() => ReloadFile(entry)" />
                 }
 
-                @if (state == UploadState.InProgress) {
+                @if (entry.State == UploadState.InProgress) {
                     <DxButton RenderStyle="ButtonRenderStyle.Secondary"
                               RenderStyleMode="ButtonRenderStyleMode.Text"
                               IconCssClass="custom-upload-icon custom-upload-icon-cancel"
-                              title="@($"Cancel upload: {entry.Name}")"
+                              title="@($"Cancel upload: {entry.UploadInfo.Name}")"
                               Click="() => CancelFile(entry)" />
                 }
                 else {
                     <DxButton RenderStyle="ButtonRenderStyle.Secondary"
                               RenderStyleMode="ButtonRenderStyleMode.Text"
                               IconCssClass="custom-upload-icon custom-upload-icon-cancel"
-                              title="@($"Remove file: {entry.Name}")"
+                              title="@($"Remove file: {entry.UploadInfo.Name}")"
                               Click="() => RemoveFile(entry)" />
                 }
             </div>
@@ -71,26 +69,15 @@
     [Parameter]
     public IEnumerable<FileInputListEntry> Entries { get; set; } = Enumerable.Empty<FileInputListEntry>();
 
-    [Parameter, EditorRequired]
+    [Parameter]
+    [EditorRequired]
     public DxFileInput? FileInput { get; set; }
 
-    static string FormatBytes(long bytes) {
-        string[] suffixes = ["b", "kb", "Mb", "Gb", "Tb", "Pb", "Eb"];
-
-        if (bytes <= 0)
-            return "(0 b)";
-
-        double size = bytes;
-        int order = 0;
-
-        while (size >= 1024 && order < suffixes.Length - 1) {
-            size /= 1024;
-            order++;
-        }
-
-        long truncated = (long)size;
-        return $"({truncated} {suffixes[order]})";
-    }
+    static string FormatBytes(decimal bytes) => bytes switch {
+        < 1_000 => $"{bytes} B",
+        < 1_000_000 => $"{bytes / 1_000:0.#} KB",
+        _ => $"{bytes / 1_000_000:0.#} MB"
+    };
 
     void UploadFile(FileInputListEntry entry) {
         FileInput?.UploadFile(entry.UploadInfo);

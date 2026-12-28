@@ -2,27 +2,15 @@
 
 namespace DxFileInput.CustomErrorMessage.Components.Shared;
 
-public class FileInputListEntry {
-    public required UploadFileInfo UploadInfo { get; init; }
-    public IFileInputSelectedFile? SelectedFile { get; set; }
-
-    public string Name => UploadInfo.Name;
-    public string Guid => UploadInfo.Guid;
-    public long Size => (long)UploadInfo.Size;
-
-    public int BytesRead { get; set; }
-    public string? ErrorMessage { get; set; }
-    public byte[]? Data { get; set; }
+public class FileInputListEntry(UploadFileInfo uploadInfo) {
+    public UploadFileInfo UploadInfo { get; } = uploadInfo;
 
     public UploadState State { get; set; }
+    public int Progress { get; set; }
+    public string? ErrorMessage { get; set; }
 
-    public void SetInvalid(string message) {
-        State = UploadState.Invalid;
-        ErrorMessage = message;
-    }
-
-    public void SetError(string message) {
-        State = UploadState.Error;
+    public void SetState(UploadState state, string? message) {
+        State = state;
         ErrorMessage = message;
     }
 }
@@ -34,5 +22,3 @@ public enum UploadState {
     Success,
     Error
 }
-
-public class UserVisibleException(string message) : Exception(message);
