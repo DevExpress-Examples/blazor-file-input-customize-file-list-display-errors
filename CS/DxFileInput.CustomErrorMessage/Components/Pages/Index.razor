@@ -1,97 +1,111 @@
 ﻿@page "/"
-@using System.Diagnostics
 @rendermode InteractiveServer
 
-<DxButton Click="() => SimulateError = !SimulateError">
-    Simulate Error: @SimulateError
-</DxButton>
+<DxButton Click="() => SimulateError = !SimulateError"
+          CssClass="w-100"
+          Text="@($"Simulate Error: {SimulateError}")"/>
 
 <DxFileInput @ref="FileInput"
              AllowMultiFileUpload="true"
-             UploadMode="UploadMode.OnButtonClick"
-             ShowFileList="false"
-             SelectedFilesChanged="OnSelectedFilesChanged"
              FilesUploading="OnFilesUploading"
+             MaxFileCount="MaxFileCount"
+             MaxFileSize="MaxFileSize"
              SelectButtonText="Choose files"
-             CssClass="flex-column"
-             MaxFileSize="1_000_000_000">
-    <CascadingValue Value="FileInput" Name="FileInput">
-        <FileInputList Entries="entries" />
-    </CascadingValue>
-</DxFileInput>
+             SelectedFilesChanged="OnSelectedFilesChanged"
+             ShowFileList="false"
+             UploadMode="UploadMode.OnButtonClick"/>
+
+<FileInputList Entries="Entries" FileInput="FileInput"/>
 
 @code {
-    private DxFileInput FileInput;
+    const int MaxFileSize = 15_000_000;
+    const int MaxFileCount = 3;
+    const int BufferSize = 80 * 1024;
 
-    private bool SimulateError;
-
-    private List<FileInputListEntry> entries = new();
-
-    async Task OnFilesUploading(FilesUploadingEventArgs args) {
-        foreach (var file in args.Files) {
-            var entry = entries.First(e => e.UploadInfo.Guid == file.Guid);
-            entry.SelectedFile = file;
-            entry.ErrorMessage = null;
-            _ = ProcessFile(entry);
-        }
-
-        await InvokeAsync(StateHasChanged);
-    }
+    DxFileInput FileInput { get; set; } = null!;
+    bool SimulateError { get; set; }
+    List<FileInputListEntry> Entries { get; set; } = [];
 
     void OnSelectedFilesChanged(IEnumerable<UploadFileInfo> files) {
-        var newList = new List<FileInputListEntry>();
+        List<FileInputListEntry> newList = [];
 
-        foreach (var file in files) {
-            var existing = entries.FirstOrDefault(e => e.UploadInfo.Guid == file.Guid);
+        foreach (UploadFileInfo file in files.Take(MaxFileCount)) {
+            FileInputListEntry fileEntry = Entries.FirstOrDefault(e => e.UploadInfo.Guid == file.Guid)
+                                           ?? new FileInputListEntry(file);
 
-            if (existing is null) {
-                existing = new FileInputListEntry {
-                    UploadInfo = file
-                };
-            }
+            if (file.Size > MaxFileSize)
+                fileEntry.SetState(UploadState.Invalid, $"The file size exceeds {MaxFileSize / 1_000_000} MB.");
 
-            newList.Add(existing);
+            newList.Add(fileEntry);
         }
 
-        entries = newList;
-        StateHasChanged();
+        Entries = newList;
     }
 
-    async Task ProcessFile(FileInputListEntry entry)
-    {
-        var file = entry.SelectedFile;
+    void OnFilesUploading(FilesUploadingEventArgs args) {
+        // This example only uses basic validation rules.
+        // The client supplies all file data, including the file name, size, type, and content.
+        // Do not trust this data. Validate it on the server before you process or save files.
+        // Refer to https://docs.devexpress.com/Blazor/DevExpress.Blazor.DxFileInput#validate-files for additional information.
 
-        await using var stream = file.OpenReadStream(file.Size, file.CancellationTokenSource.Token);
+        foreach (IFileInputSelectedFile file in args.Files.Take(MaxFileCount)) {
+            FileInputListEntry? entry = Entries.FirstOrDefault(e => e.UploadInfo.Guid == file.Guid);
+            if (entry == null || file.Size > MaxFileSize)
+                continue;
 
+            _ = ProcessFile(entry, file);
+        }
+    }
+
+    async Task ProcessFile(FileInputListEntry entry, IFileInputSelectedFile file) {
+        if (entry.State == UploadState.InProgress)
+            return;
+
+        entry.SetState(UploadState.InProgress, null);
+        entry.Progress = 0;
         try {
-            var buffer = new byte[(int)file.Size];
-            int totalRead = 0;
-            int bytesRead;
+            CancellationToken token = file.CancellationTokenSource.Token;
+            await using Stream stream = file.OpenReadStream(MaxFileSize, token);
+            // Replace Stream.Null with a file or an external storage stream.
+            await using Stream destination = Stream.Null;
 
-            ThrowIfSimulatedError();
-            while ((bytesRead = await stream.ReadAsync(buffer, totalRead, (int)file.Size - totalRead, file.CancellationTokenSource.Token)) > 0) {
-                totalRead += bytesRead;
-                entry.BytesRead = totalRead;
-                await InvokeAsync(StateHasChanged);
-                file.CancellationTokenSource.Token.ThrowIfCancellationRequested();
+            byte[] buffer = new byte[BufferSize];
+            while (true) {
                 ThrowIfSimulatedError();
+
+                int bytesRead = await stream.ReadAsync(buffer, token);
+                if (bytesRead == 0)
+                    break;
+
+                await destination.WriteAsync(buffer.AsMemory(0, bytesRead), token);
+                token.ThrowIfCancellationRequested();
+
+                entry.Progress = (int)(100 * stream.Position / stream.Length);
+                await InvokeAsync(StateHasChanged);
             }
 
-            entry.Data = buffer;
+            entry.SetState(UploadState.Success, null);
         }
         catch (OperationCanceledException) {
-            entry.ErrorMessage = "Canceled";
+            FailUpload(entry, "Canceled");
         }
-        catch (Exception ex) {
-            FileInput.CancelFileUpload(entry.UploadInfo);
-            entry.ErrorMessage = ex.Message;
+        catch (UserVisibleException ex) {
+            FailUpload(entry, ex.Message);
+        }
+        catch (Exception) {
+            FailUpload(entry, "Upload failed");
         }
 
         await InvokeAsync(StateHasChanged);
     }
 
-    private void ThrowIfSimulatedError() {
+    void FailUpload(FileInputListEntry entry, string message) {
+        entry.SetState(UploadState.Error, message);
+        FileInput.CancelFileUpload(entry.UploadInfo);
+    }
+
+    void ThrowIfSimulatedError() {
         if (SimulateError)
-            throw new Exception("Error: Custom Error Message");
+            throw new UserVisibleException("Error: Custom Error Message");
     }
 }

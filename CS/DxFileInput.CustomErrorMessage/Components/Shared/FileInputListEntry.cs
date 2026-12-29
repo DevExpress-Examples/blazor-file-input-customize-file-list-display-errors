@@ -2,28 +2,22 @@
 
 namespace DxFileInput.CustomErrorMessage.Components.Shared;
 
-public class FileInputListEntry {
-    public required UploadFileInfo UploadInfo { get; init; }
-    public IFileInputSelectedFile? SelectedFile { get; set; }
+public class FileInputListEntry(UploadFileInfo uploadInfo) {
+    public UploadFileInfo UploadInfo { get; } = uploadInfo;
 
-    public string Name => UploadInfo.Name;
-    public string Guid => UploadInfo.Guid;
-    public int Size => (int)UploadInfo.Size;
-
-    public int BytesRead { get; set; }
+    public UploadState State { get; set; }
+    public int Progress { get; set; }
     public string? ErrorMessage { get; set; }
-    public byte[]? Data { get; set; }
 
-    public UploadState State() => (
-        SelectedFile is null ? UploadState.NotStarted :
-        !String.IsNullOrEmpty(ErrorMessage) ? UploadState.Error :
-        BytesRead < Size ? UploadState.InProgress :
-        UploadState.Success
-    );
+    public void SetState(UploadState state, string? message) {
+        State = state;
+        ErrorMessage = message;
+    }
 }
 
 public enum UploadState {
     NotStarted,
+    Invalid,
     InProgress,
     Success,
     Error
